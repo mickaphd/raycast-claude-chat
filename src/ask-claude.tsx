@@ -137,9 +137,11 @@ export default function AskClaude(props: LaunchProps<{ launchContext?: ChatLaunc
     const previousTurns = existing?.turns.filter((t) => t.id !== retryTurnId) ?? [];
     const launch = existing ? undefined : pendingLaunch.current;
     if (!existing) pendingLaunch.current = undefined;
-    const conversation = existing ?? newConversation(turn, launch?.kind);
+    const conversation = existing ?? newConversation(turn, currentContext(), launch?.kind);
+    // Conversations saved before the context was stored get theirs now, and keep it.
+    const context = conversation.context ?? currentContext();
     if (existing) {
-      update(conversation.id, () => ({ turns: [...previousTurns, turn] }));
+      update(conversation.id, () => ({ context, turns: [...previousTurns, turn] }));
     } else {
       // Newest first; replies don't reorder, so the list never shifts under the selection.
       setConversations((list) => [conversation, ...list]);
@@ -169,7 +171,7 @@ export default function AskClaude(props: LaunchProps<{ launchContext?: ChatLaunc
           sessionId,
           model: launch?.model ?? preferences.model,
           effort: launch?.effort ?? preferences.effort,
-          systemPrompt: `${SYSTEM_PROMPT}\n\n${currentContext()}`,
+          systemPrompt: `${SYSTEM_PROMPT}\n\n${context}`,
           // Terminals often insert spaces or line breaks when copying the wrapped token.
           oauthToken: preferences.oauthToken?.replace(/\s+/g, ""),
         },

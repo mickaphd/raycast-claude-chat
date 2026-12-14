@@ -15,6 +15,9 @@ export interface Conversation {
   sessionId?: string;
   // Conversations started by the Translate command get their own icon in the list.
   kind?: "translate";
+  // The date and time it started, given to Claude. Fixed so the system prompt stays identical between turns, which keeps
+  // Anthropic's prompt cache valid: cached input uses less of the plan's limits.
+  context?: string;
   turns: Turn[];
 }
 
@@ -30,9 +33,10 @@ export interface ChatLaunch {
 
 const STORAGE_KEY = "conversations";
 
-export const newConversation = (firstTurn: Turn, kind?: Conversation["kind"]): Conversation => ({
+export const newConversation = (firstTurn: Turn, context: string, kind?: Conversation["kind"]): Conversation => ({
   id: randomUUID(),
   kind,
+  context,
   turns: [firstTurn],
 });
 

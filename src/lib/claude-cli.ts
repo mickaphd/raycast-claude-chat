@@ -1,6 +1,6 @@
 import { spawn } from "child_process";
 import { existsSync } from "fs";
-import { homedir } from "os";
+import { homedir, userInfo } from "os";
 import { dirname, join } from "path";
 
 // Raycast launches extensions with a minimal PATH, so the CLI must be located explicitly.
@@ -64,10 +64,22 @@ function buildArgs(options: RunOptions): string[] {
   return args;
 }
 
-function buildEnv(claudePath: string, options: RunOptions): NodeJS.ProcessEnv {
+export function findClaude(): string {
+  const claudePath = CANDIDATE_PATHS.find((p) => existsSync(p));
+  if (!claudePath) throw new ClaudeError("Claude Code CLI not found", "not-found");
+  return claudePath;
+}
+
+export function buildEnv(
+  claudePath: string,
+  options: Pick<RunOptions, "oauthToken" | "ephemeral"> = {},
+): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    PATH: `${dirname(claudePath)}:${process.env.PATH}`,
+    // The CLI reads its login from the Keychain with /usr/bin/security, under the account named by USER, which Raycast
+    // doesn't set: without either it looks signed out.
+    PATH: [dirname(claudePath), process.env.PATH, "/usr/bin:/bin:/usr/sbin:/sbin"].filter(Boolean).join(":"),
+    USER: process.env.USER || userInfo().username,
     // One request per message: no telemetry, error reporting, update checks or claude.ai connector lookups.
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     ENABLE_CLAUDEAI_MCP_SERVERS: "false",
@@ -91,8 +103,7 @@ export function runClaude(options: RunOptions, callbacks: Partial<RunCallbacks> 
   let abort = () => {};
 
   const promise = new Promise<{ text: string; sessionId?: string }>((resolve, reject) => {
-    const claudePath = CANDIDATE_PATHS.find((p) => existsSync(p));
-    if (!claudePath) throw new ClaudeError("Claude Code CLI not found", "not-found");
+    const claudePath = findClaude();
     const child = spawn(claudePath, buildArgs(options), {
       cwd: options.cwd,
       env: buildEnv(claudePath, options),
