@@ -37,7 +37,6 @@ export default async function FixGrammar() {
     cwd: environment.supportPath,
     model: preferences.model,
     systemPrompt: "",
-    oauthToken: preferences.oauthToken?.replace(/\s+/g, ""),
     ephemeral: true,
   });
   // Without a deadline, a stalled network would leave "Fixing…" on screen forever.
@@ -54,20 +53,18 @@ export default async function FixGrammar() {
     await Clipboard.copy(previous);
     await showHUD("Fixed");
   } catch (error) {
-    await showHUD(failureMessage(error, Boolean(preferences.oauthToken?.trim())));
+    await showHUD(failureMessage(error));
   } finally {
     clearTimeout(timer);
   }
 }
 
-function failureMessage(error: unknown, hasToken: boolean): string {
+function failureMessage(error: unknown): string {
   if (error instanceof ClaudeError && error.kind === "aborted") {
     return `Fix timed out after ${TIMEOUT_MS / 1000} seconds`;
   }
   if (error instanceof ClaudeError && error.kind === "auth") {
-    return hasToken
-      ? "Claude rejected the OAuth token: create a new one with claude setup-token"
-      : "Set the OAuth Token in the extension preferences";
+    return "Claude Code isn't signed in: run claude auth login in Terminal";
   }
   return `Fix failed: ${error instanceof Error ? error.message : String(error)}`;
 }

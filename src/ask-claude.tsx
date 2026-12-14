@@ -46,10 +46,8 @@ const WELCOME =
 const INSTALL_HELP = "## Claude Code CLI not found\n\nInstall it with `brew install --cask claude-code`.";
 
 const AUTH_HELP =
-  "## Claude Code can't sign in\n\n" +
-  "1. In Terminal, run `claude setup-token` and approve access with your **Claude Pro/Max** account.\n" +
-  "2. Copy the **whole** token it prints (`sk-ant-oat01-…`, about 100 characters).\n" +
-  "3. Paste it in the **OAuth Token** preference (⌘⇧,), then press **⌘R** to retry.";
+  "## Claude Code isn't signed in\n\n" +
+  "In Terminal, run `claude auth login` and sign in with your **Claude Pro/Max** account, then press **⌘R** to retry.";
 
 // Claude has no clock; the local date and time zone let it answer "what time is it in…" questions.
 function currentContext(): string {
@@ -64,13 +62,12 @@ const modelName = (model: string) => model.charAt(0).toUpperCase() + model.slice
 // The fixed "New Conversation" item: sending from it creates a conversation and selects it.
 const NEW_ID = "new";
 
-function errorMarkdown(error: unknown, hasToken: boolean): string {
+function errorMarkdown(error: unknown): string {
   if (!(error instanceof ClaudeError)) return `**Error**\n\n\`\`\`\n${String(error)}\n\`\`\``;
   if (error.kind === "not-found") return INSTALL_HELP;
   if (error.kind === "aborted") return "_Stopped_";
-  // A missing token and a rejected one need different fixes; the CLI's own words follow for diagnosis.
-  const tokenState = hasToken ? "A token is set but Claude rejected it." : "No token is set in the preferences.";
-  const help = error.kind === "auth" ? `${AUTH_HELP}\n\n${tokenState} Claude Code said:` : "**Error**";
+  // The CLI's own words follow for diagnosis.
+  const help = error.kind === "auth" ? `${AUTH_HELP}\n\nClaude Code said:` : "**Error**";
   return `${help}\n\n\`\`\`\n${error.message}\n\`\`\``;
 }
 
@@ -172,8 +169,6 @@ export default function AskClaude(props: LaunchProps<{ launchContext?: ChatLaunc
           model: launch?.model ?? preferences.model,
           effort: launch?.effort ?? preferences.effort,
           systemPrompt: `${SYSTEM_PROMPT}\n\n${context}`,
-          // Terminals often insert spaces or line breaks when copying the wrapped token.
-          oauthToken: preferences.oauthToken?.replace(/\s+/g, ""),
         },
         {
           onText: (fullText) => {
@@ -202,7 +197,7 @@ export default function AskClaude(props: LaunchProps<{ launchContext?: ChatLaunc
       update(conversation.id, (c) => ({ sessionId: result.sessionId ?? c.sessionId }));
     } catch (error) {
       flush();
-      updateTurn(conversation.id, turn.id, { error: errorMarkdown(error, Boolean(preferences.oauthToken?.trim())) });
+      updateTurn(conversation.id, turn.id, { error: errorMarkdown(error) });
     } finally {
       toast.then((t) => t.hide());
       runRef.current = undefined;

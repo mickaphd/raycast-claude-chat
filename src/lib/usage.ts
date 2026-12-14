@@ -70,8 +70,7 @@ function parseUsage({ rate_limits_available: available, rate_limits: limits }: U
   return { windows, readAt: Date.now() };
 }
 
-// Asks the CLI for the data behind its /usage screen. No message is sent to a model, so it costs no quota. It needs the
-// CLI's own login (`claude auth login`): `claude setup-token` tokens aren't allowed to read the plan's usage.
+// Asks the CLI for the data behind its /usage screen. No message is sent to a model, so it costs no quota.
 export function readUsage(cwd: string): Promise<Usage> {
   return new Promise((resolve, reject) => {
     const claudePath = findClaude();

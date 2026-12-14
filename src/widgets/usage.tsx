@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Cache, Icon, Widget, environment } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClaudeError } from "../lib/claude-cli";
 import { Severity, Usage, UsageWindow, readUsage } from "../lib/usage";
 
@@ -49,8 +49,12 @@ export default function UsageWidget() {
   const [usage, setUsage] = useState(cachedUsage);
   const [error, setError] = useState<unknown>();
   const [isLoading, setIsLoading] = useState(true);
+  // A click during a refresh would start a second Claude Code for the same answer.
+  const reading = useRef(false);
 
   async function refresh() {
+    if (reading.current) return;
+    reading.current = true;
     setIsLoading(true);
     try {
       const latest = await readUsage(environment.supportPath);
@@ -60,6 +64,7 @@ export default function UsageWidget() {
     } catch (error) {
       setError(error);
     } finally {
+      reading.current = false;
       setIsLoading(false);
     }
   }

@@ -26,8 +26,6 @@ export interface RunOptions {
   model?: string;
   effort?: string;
   systemPrompt?: string;
-  // Long-lived subscription token from `claude setup-token`; bypasses the Keychain login.
-  oauthToken?: string;
   // One-shot commands: no tools, no thinking (much faster) and nothing saved to disk.
   ephemeral?: boolean;
 }
@@ -70,10 +68,7 @@ export function findClaude(): string {
   return claudePath;
 }
 
-export function buildEnv(
-  claudePath: string,
-  options: Pick<RunOptions, "oauthToken" | "ephemeral"> = {},
-): NodeJS.ProcessEnv {
+export function buildEnv(claudePath: string, options: Pick<RunOptions, "ephemeral"> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     // The CLI reads its login from the Keychain with /usr/bin/security, under the account named by USER, which Raycast
@@ -84,11 +79,12 @@ export function buildEnv(
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     ENABLE_CLAUDEAI_MCP_SERVERS: "false",
   };
-  // Force the CLI onto the subscription, talking to Anthropic only: no API key, no custom endpoint.
+  // Force the CLI onto its own login to the subscription (`claude auth login`), talking to Anthropic only: no API key,
+  // token or custom endpoint.
   delete env.ANTHROPIC_API_KEY;
   delete env.ANTHROPIC_AUTH_TOKEN;
   delete env.ANTHROPIC_BASE_URL;
-  if (options.oauthToken) env.CLAUDE_CODE_OAUTH_TOKEN = options.oauthToken;
+  delete env.CLAUDE_CODE_OAUTH_TOKEN;
   if (options.ephemeral) env.MAX_THINKING_TOKENS = "0";
   return env;
 }
